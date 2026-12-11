@@ -1,0 +1,248 @@
+
+<div class="notebook-layout">
+  <aside class="left-sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3V3Z"/>
+          <path d="M8 3v15M12 7h4M12 11h4"/>
+        </svg>
+      </div>
+      <div>
+        <strong>LocalNotebook</strong>
+        <span>AI Workspace</span>
+      </div>
+    </div>
+
+    <div class="section-heading">
+      <span>Mes notebooks</span>
+      <button type="button" class="add-button" (click)="openCreateModal()" aria-label="Créer un notebook">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="notebook-list">
+      @for (notebook of notebooks; track notebook.id) {
+        <div class="notebook-row" [class.active]="notebook.id === notebookId">
+          <button type="button" class="notebook-select" (click)="selectNotebook(notebook)">
+            <span class="notebook-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z"/>
+                <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/>
+              </svg>
+            </span>
+            <span class="notebook-meta">
+              <strong>{{ notebook.name }}</strong>
+              <small>{{ notebook.documents_count }} source(s)</small>
+            </span>
+          </button>
+          <button type="button" class="more-button" (click)="toggleNotebookMenu(notebook.id)" aria-label="Options du notebook">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>
+            </svg>
+          </button>
+
+          @if (notebookMenuId === notebook.id) {
+            <div class="notebook-menu">
+              <button type="button" (click)="startRename(notebook)">
+                <svg viewBox="0 0 24 24"><path d="m4 16-.8 4.8L8 20l10-10-4-4L4 16ZM12 8l4 4"/></svg>
+                Renommer
+              </button>
+              <button type="button" class="danger" (click)="deleteNotebook(notebook.id)">
+                <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>
+                Supprimer
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="sources-section">
+      <div class="section-heading">
+        <span>Sources</span>
+        <span class="source-count">{{ documents.length }}</span>
+      </div>
+
+      <label class="upload-zone">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>
+        </svg>
+        <span>
+          <strong>Ajouter des PDF</strong>
+          <small>Importer depuis cet appareil</small>
+        </span>
+        <input type="file" accept="application/pdf,.pdf" multiple (change)="uploadDocument($event)">
+      </label>
+
+      @if (error) {
+        <p class="error">{{ error }}</p>
+      }
+
+      @if (!loading && documents.length === 0) {
+        <div class="empty-sources">Aucune source importée.</div>
+      }
+
+      @for (document of documents; track document.id) {
+        <div class="document-row" [class.active]="selectedDocument?.id === document.id">
+          <button type="button" class="document-select" (click)="selectDocument(document)">
+            <span class="pdf-icon">PDF</span>
+            <span class="document-meta">
+              <strong>{{ document.file_name }}</strong>
+              <small>{{ document.pages_count }} pages</small>
+            </span>
+          </button>
+          <button type="button" class="document-delete" aria-label="Supprimer le document" (click)="deleteDocument(document)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/>
+            </svg>
+          </button>
+        </div>
+      }
+    </div>
+  </aside>
+
+  <main
+    class="workspace"
+    [class.pdf-hidden]="!selectedDocument"
+    [class.pdf-visible]="selectedDocument">
+    <section class="chat-section">
+      <app-chat-panel
+        [notebookId]="notebookId"
+        (sourceSelected)="openSource($event)">
+      </app-chat-panel>
+    </section>
+
+    @if (selectedDocument) {
+      <section class="pdf-section">
+        <div class="pdf-header">
+          <div class="pdf-title">
+            <span class="pdf-icon">PDF</span>
+            <div>
+              <strong>{{ selectedDocument.file_name }}</strong>
+              <small>{{ selectedDocument.pages_count }} pages</small>
+            </div>
+          </div>
+          <button type="button" class="close-pdf" (click)="closePdfViewer()" aria-label="Fermer le document">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"/>
+            </svg>
+          </button>
+        </div>
+        <app-pdf-viewer
+          ngSkipHydration
+          [pdfUrl]="pdfUrl"
+          [page]="selectedPage"
+          [totalPages]="selectedDocument.pages_count"
+          (pageChanged)="onPageChanged($event)">
+        </app-pdf-viewer>
+      </section>
+    }
+  </main>
+
+  <aside class="tools-sidebar">
+    <div class="tools-header">
+      <span>Outils IA</span>
+      <small>Générer avec vos sources</small>
+    </div>
+
+    <button type="button" class="tool-card tool-summary" (click)="generateTool('summary')">
+      <span class="tool-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>
+      </span>
+      <span><strong>Résumé</strong><small>Idées principales</small></span>
+      <svg class="tool-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
+
+    <button type="button" class="tool-card tool-questions" (click)="generateTool('questions')">
+      <span class="tool-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 10a3.5 3.5 0 1 1 5.8 2.7c-1.3 1-2.3 1.7-2.3 3.3M12 19h.01"/><circle cx="12" cy="12" r="9"/></svg>
+      </span>
+      <span><strong>Questions</strong><small>Suggestions utiles</small></span>
+      <svg class="tool-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
+
+    <button type="button" class="tool-card tool-quiz" (click)="generateTool('quiz')">
+      <span class="tool-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>
+      </span>
+      <span><strong>QCM</strong><small>Tester vos connaissances</small></span>
+      <svg class="tool-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
+
+    <button type="button" class="tool-card tool-flashcards" (click)="generateTool('flashcards')">
+      <span class="tool-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
+      </span>
+      <span><strong>Fiches</strong><small>Révision rapide</small></span>
+      <svg class="tool-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
+  </aside>
+</div>
+
+@if (showNotebookModal) {
+  <div class="modal-backdrop" (click)="closeNotebookModal()">
+    <div class="notebook-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">{{ editingNotebookId ? 'Modifier' : 'Nouveau' }}</span>
+          <h2>{{ editingNotebookId ? 'Modifier le notebook' : 'Créer un notebook' }}</h2>
+        </div>
+        <button type="button" class="modal-close" (click)="closeNotebookModal()" aria-label="Fermer">×</button>
+      </div>
+
+      <form (ngSubmit)="createNotebook()">
+        <label>
+          <span>Nom du notebook</span>
+          <input
+            name="newNotebookName"
+            [(ngModel)]="newNotebookName"
+            placeholder="Ex. Intelligence artificielle"
+            maxlength="150"
+            autofocus>
+        </label>
+
+        <label>
+          <span>Description <small>optionnelle</small></span>
+          <textarea
+            name="newNotebookDescription"
+            [(ngModel)]="newNotebookDescription"
+            placeholder="Quel sujet souhaitez-vous explorer ?"
+            rows="3"></textarea>
+        </label>
+
+        @if (!editingNotebookId) {
+          <div class="modal-upload">
+            <label class="modal-upload-zone">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>
+              </svg>
+              <span>
+                <strong>Ajouter vos documents</strong>
+                <small>PDF uniquement · plusieurs fichiers possibles</small>
+              </span>
+              <input type="file" accept="application/pdf,.pdf" multiple (change)="onModalFilesSelected($event)">
+            </label>
+
+            @if (pendingDocuments.length) {
+              <div class="selected-files">
+                @for (file of pendingDocuments; track file.name) {
+                  <span>{{ file.name }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="closeNotebookModal()">Annuler</button>
+          <button type="submit" class="primary-button" [disabled]="!newNotebookName.trim()">
+            {{ editingNotebookId ? 'Enregistrer' : 'Créer le notebook' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

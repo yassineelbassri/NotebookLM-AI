@@ -1,0 +1,77 @@
+
+<div class="chat-panel">
+  <div class="chat-header">
+    <h3>Assistant du notebook</h3>
+    <span>Posez une question sur vos documents</span>
+    @if (history.length) {
+      <button type="button" class="clear-history" (click)="clearHistory()">
+        Effacer l’historique
+      </button>
+    }
+  </div>
+
+  <div class="chat-messages">
+    @for (message of history; track message.id) {
+      <div [class]="'history-message ' + message.role">
+        <strong>{{ message.role === 'user' ? 'Vous' : 'Assistant' }}</strong>
+        <p>{{ message.content }}</p>
+      </div>
+    }
+
+    @if (answer) {
+      <div class="assistant-message">
+        <div class="message-content">
+          @for (part of parts; track $index) {
+            @if (part.source) {
+              <button
+                type="button"
+                class="source-reference"
+                (click)="openSource(part.source)">
+                [Source {{ part.source.source_id }}]
+              </button>
+            } @else {
+              <span>{{ part.text }}</span>
+            }
+          }
+        </div>
+
+        @if (sources.length) {
+          <div class="source-list">
+            @for (source of sources; track source.source_id) {
+              <button
+                type="button"
+                class="source-item"
+                (click)="openSource(source)">
+                <strong>Source {{ source.source_id }}</strong>
+                <span>{{ source.file_name }}</span>
+                <small>{{ source.page_reference }}</small>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (loading) {
+      <div class="loading">Génération de la réponse...</div>
+    }
+
+    @if (error) {
+      <div class="error">{{ error }}</div>
+    }
+  </div>
+
+  <form class="chat-input" (ngSubmit)="sendQuestion()">
+    <textarea
+      name="question"
+      [(ngModel)]="question"
+      placeholder="Posez votre question..."
+      rows="3"
+      [disabled]="loading">
+    </textarea>
+
+    <button type="submit" [disabled]="loading || !question.trim()">
+      Envoyer
+    </button>
+  </form>
+</div>

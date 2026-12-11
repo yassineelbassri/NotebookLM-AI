@@ -1,0 +1,70 @@
+@"
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# Models
+models/**/*.gguf
+models/**/*.onnx
+
+# Local data
+desktop/backend/data/chroma/
+desktop/backend/data/sqlite/
+desktop/backend/data/documents/
+desktop/backend/data/exports/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+"@ | Set-Content .gitignore
+# Android - excluded from Desktop repository
+/android/
+
+# Python
+**/.venv/
+**/__pycache__/
+*.py[cod]
+
+# Angular
+**/node_modules/
+**/dist/
+**/.angular/
+
+# Local AI models
+/models/
+*.gguf
+*.onnx
+
+# Local databases and vector stores
+**/*.db
+**/*.sqlite
+**/chroma_db/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+
+@if (viewerReady && isBrowser && pdfUrl) {
+  <ngx-extended-pdf-viewer
+    [src]="pdfUrl"
+    [page]="currentPage"
+    [height]="'75vh'"
+    [textLayer]="true"
+    [showSidebarButton]="false"
+    [showToolbar]="true"
+    [showSecondaryToolbarButton]="false"
+    [zoom]="'page-width'"
+    (pageChange)="onPageChange($event)">
+  </ngx-extended-pdf-viewer>
+} @else {
+  <div class="empty-pdf">
+    Sélectionnez un document pour afficher son contenu.
+  </div>
+}

@@ -1,0 +1,420 @@
+{
+  "notebook_id": "6a3ec2b1-df35-41bc-b8db-ef764a30140e",
+  "repetitions": 3,
+  "runs": [
+    {
+      "k": 2,
+      "max_context_chars": 6000,
+      "question": "Quels sont les principaux cas d’usage des grands modèles de langage ?",
+      "embedding_ms": {
+        "mean": 16.3,
+        "median": 15.39
+      },
+      "chroma_search_ms": {
+        "mean": 10.32,
+        "median": 5.41
+      },
+      "context_build_ms": {
+        "mean": 0.04,
+        "median": 0.04
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 2,
+      "truncated": false
+    },
+    {
+      "k": 2,
+      "max_context_chars": 6000,
+      "question": "Quels sont les avantages des systèmes de recommandation ?",
+      "embedding_ms": {
+        "mean": 12.93,
+        "median": 12.52
+      },
+      "chroma_search_ms": {
+        "mean": 4.78,
+        "median": 4.8
+      },
+      "context_build_ms": {
+        "mean": 0.05,
+        "median": 0.04
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 2,
+      "truncated": false
+    },
+    {
+      "k": 2,
+      "max_context_chars": 6000,
+      "question": "Résume les idées principales du document.",
+      "embedding_ms": {
+        "mean": 11.77,
+        "median": 11.78
+      },
+      "chroma_search_ms": {
+        "mean": 4.72,
+        "median": 4.69
+      },
+      "context_build_ms": {
+        "mean": 0.03,
+        "median": 0.03
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 2,
+      "truncated": false
+    },
+    {
+      "k": 2,
+      "max_context_chars": 12000,
+      "question": "Quels sont les principaux cas d’usage des grands modèles de langage ?",
+      "embedding_ms": {
+        "mean": 11.8,
+        "median": 11.76
+      },
+      "chroma_search_ms": {
+        "mean": 4.32,
+        "median": 4.36
+      },
+      "context_build_ms": {
+        "mean": 0.03,
+        "median": 0.03
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 2,
+      "truncated": false
+    },
+    {
+      "k": 2,
+      "max_context_chars": 12000,
+      "question": "Quels sont les avantages des systèmes de recommandation ?",
+      "embedding_ms": {
+        "mean": 12.72,
+        "median": 13.04
+      },
+      "chroma_search_ms": {
+        "mean": 4.29,
+        "median": 4.21
+      },
+      "context_build_ms": {
+        "mean": 0.04,
+        "median": 0.03
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 2,
+      "truncated": false
+    },
+    {
+      "k": 2,
+      "max_context_chars": 12000,
+      "question": "Résume les idées principales du document.",
+      "embedding_ms": {
+        "mean": 11.77,
+        "median": 12.04
+      },
+      "chroma_search_ms": {
+        "mean": 4.28,
+        "median": 4.28
+      },
+      "context_build_ms": {
+        "mean": 0.03,
+        "median": 0.03
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 2,
+      "truncated": false
+    },
+    {
+      "k": 4,
+      "max_context_chars": 6000,
+      "question": "Quels sont les principaux cas d’usage des grands modèles de langage ?",
+      "embedding_ms": {
+        "mean": 12.71,
+        "median": 12.68
+      },
+      "chroma_search_ms": {
+        "mean": 4.72,
+        "median": 4.57
+      },
+      "context_build_ms": {
+        "mean": 0.04,
+        "median": 0.04
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 4,
+      "truncated": false
+    },
+    {
+      "k": 4,
+      "max_context_chars": 6000,
+      "question": "Quels sont les avantages des systèmes de recommandation ?",
+      "embedding_ms": {
+        "mean": 13.42,
+        "median": 13.08
+      },
+      "chroma_search_ms": {
+        "mean": 4.27,
+        "median": 4.2
+      },
+      "context_build_ms": {
+        "mean": 0.04,
+        "median": 0.04
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 4,
+      "truncated": false
+    },
+    {
+      "k": 4,
+      "max_context_chars": 6000,
+      "question": "Résume les idées principales du document.",
+      "embedding_ms": {
+        "mean": 12.02,
+        "median": 11.69
+      },
+      "chroma_search_ms": {
+        "mean": 4.84,
+        "median": 4.87
+      },
+      "context_build_ms": {
+        "mean": 0.05,
+        "median": 0.05
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 4,
+      "truncated": false
+    },
+    {
+      "k": 4,
+      "max_context_chars": 12000,
+      "question": "Quels sont les principaux cas d’usage des grands modèles de langage ?",
+      "embedding_ms": {
+        "mean": 13.29,
+        "median": 13.16
+      },
+      "chroma_search_ms": {
+        "mean": 4.46,
+        "median": 4.71
+      },
+      "context_build_ms": {
+        "mean": 0.04,
+        "median": 0.05
+      },
+      "prompt_build_ms": {
+        "mean": 0.02,
+        "median": 0.02
+      },
+      "retrieved_count": 4,
+      "truncated": false
+    },
+    {
+      "k": 4,
+      "max_context_chars": 12000,
+      "question": "Quels sont les avantages des systèmes de recommandation ?",
+      "embedding_ms": {
+        "mean": 14.52,
+        "median": 13.99
+      },
+      "chroma_search_ms": {
+        "mean": 5.69,
+        "median": 5.44
+      },
+      "context_build_ms": {
+        "mean": 0.05,
+        "median": 0.05
+      },
+      "prompt_build_ms": {
+        "mean": 0.02,
+        "median": 0.02
+      },
+      "retrieved_count": 4,
+      "truncated": false
+    },
+    {
+      "k": 4,
+      "max_context_chars": 12000,
+      "question": "Résume les idées principales du document.",
+      "embedding_ms": {
+        "mean": 13.31,
+        "median": 12.9
+      },
+      "chroma_search_ms": {
+        "mean": 4.77,
+        "median": 4.68
+      },
+      "context_build_ms": {
+        "mean": 0.05,
+        "median": 0.05
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 4,
+      "truncated": false
+    },
+    {
+      "k": 8,
+      "max_context_chars": 6000,
+      "question": "Quels sont les principaux cas d’usage des grands modèles de langage ?",
+      "embedding_ms": {
+        "mean": 12.18,
+        "median": 11.59
+      },
+      "chroma_search_ms": {
+        "mean": 6.67,
+        "median": 6.68
+      },
+      "context_build_ms": {
+        "mean": 0.05,
+        "median": 0.05
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 8,
+      "truncated": false
+    },
+    {
+      "k": 8,
+      "max_context_chars": 6000,
+      "question": "Quels sont les avantages des systèmes de recommandation ?",
+      "embedding_ms": {
+        "mean": 14.27,
+        "median": 14.61
+      },
+      "chroma_search_ms": {
+        "mean": 7.23,
+        "median": 6.92
+      },
+      "context_build_ms": {
+        "mean": 0.07,
+        "median": 0.07
+      },
+      "prompt_build_ms": {
+        "mean": 0.02,
+        "median": 0.02
+      },
+      "retrieved_count": 8,
+      "truncated": false
+    },
+    {
+      "k": 8,
+      "max_context_chars": 6000,
+      "question": "Résume les idées principales du document.",
+      "embedding_ms": {
+        "mean": 12.39,
+        "median": 12.62
+      },
+      "chroma_search_ms": {
+        "mean": 7.54,
+        "median": 7.72
+      },
+      "context_build_ms": {
+        "mean": 0.06,
+        "median": 0.06
+      },
+      "prompt_build_ms": {
+        "mean": 0.02,
+        "median": 0.02
+      },
+      "retrieved_count": 8,
+      "truncated": false
+    },
+    {
+      "k": 8,
+      "max_context_chars": 12000,
+      "question": "Quels sont les principaux cas d’usage des grands modèles de langage ?",
+      "embedding_ms": {
+        "mean": 14.77,
+        "median": 14.66
+      },
+      "chroma_search_ms": {
+        "mean": 8.9,
+        "median": 8.91
+      },
+      "context_build_ms": {
+        "mean": 0.08,
+        "median": 0.08
+      },
+      "prompt_build_ms": {
+        "mean": 0.02,
+        "median": 0.02
+      },
+      "retrieved_count": 8,
+      "truncated": false
+    },
+    {
+      "k": 8,
+      "max_context_chars": 12000,
+      "question": "Quels sont les avantages des systèmes de recommandation ?",
+      "embedding_ms": {
+        "mean": 15.44,
+        "median": 15.75
+      },
+      "chroma_search_ms": {
+        "mean": 9.17,
+        "median": 9.08
+      },
+      "context_build_ms": {
+        "mean": 0.07,
+        "median": 0.07
+      },
+      "prompt_build_ms": {
+        "mean": 0.02,
+        "median": 0.02
+      },
+      "retrieved_count": 8,
+      "truncated": false
+    },
+    {
+      "k": 8,
+      "max_context_chars": 12000,
+      "question": "Résume les idées principales du document.",
+      "embedding_ms": {
+        "mean": 12.98,
+        "median": 13.54
+      },
+      "chroma_search_ms": {
+        "mean": 6.57,
+        "median": 6.5
+      },
+      "context_build_ms": {
+        "mean": 0.05,
+        "median": 0.05
+      },
+      "prompt_build_ms": {
+        "mean": 0.01,
+        "median": 0.01
+      },
+      "retrieved_count": 8,
+      "truncated": false
+    }
+  ]
+}
