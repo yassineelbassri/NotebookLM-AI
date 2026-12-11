@@ -1,461 +1,248 @@
-# LocalNotebook AI
-
-LocalNotebook AI est une application NotebookLM locale permettant d'importer
-des PDF, de les indexer, de poser des questions via RAG et d'afficher les
-réponses du LLM local avec leurs citations.
-
-Toutes les données sont conservées sur la machine. Le modèle et les
-traitements d'embedding peuvent être exécutés sans API cloud.
-
-## Etat de developpement
-
-### Etape 1 - Stabilisation du viewer PDF
-
-Statut : implementation terminee, validation Angular reussie.
-
-Modifications appliquees :
-
-- La route `notebooks/:notebookId` est chargee en `loadComponent`.
-- Cette route utilise `RenderMode.Client` dans le rendu Angular SSR.
-- Le composant PDF utilise `ngSkipHydration`.
-- Les autres routes conservent le pre-rendu SSR existant.
-- La liste explicite des hosts autorises contient `localhost` et `127.0.0.1`.
-
-Fichiers concernes :
-
-- `desktop/frontend/src/app/app.routes.ts`
-- `desktop/frontend/src/app/app.routes.server.ts`
-- `desktop/frontend/src/app/features/notebooks/pages/notebook-page/notebook-page.html`
-- `desktop/frontend/angular.json`
-
-Pourquoi cette correction :
-
-- `ngx-extended-pdf-viewer` manipule des elements DOM et utilise
-  `requestAnimationFrame`.
-- Ces API du navigateur ne sont pas disponibles lors du prerendu ou de
-  l'hydratation serveur.
-- L'erreur `PdfShyButtonComponent.updateButtonImage` indiquait que le
-  composant interne etait initialise avant l'existence d'un DOM navigateur.
-- L'isolation de la route PDF dans le contexte navigateur evite
-  cette execution serveur sans desactiver tout le SSR.
-
-Validation effectuee :
-
-- `npm run build` reussit.
-- Angular produit les bundles navigateur et serveur.
-- La route notebook retourne HTTP 200 sur le serveur SSR de Angular.
-- L'ancienne erreur SSR du composant PDF ne doit plus apparaitre.
-
-### Etape 2 - Streaming des reponses RAG
-
-Statut : implementation terminee, validation sans contexte reussie.
-
-Modifications appliquees :
-
-- Ajout d'une route FastAPI `POST /api/chat/stream`.
-- Ajout du mode `stream: true` dans la requete llama.cpp.
-- Lecture des morceaux SSE envoyes par llama.cpp.
-- Transformation des morceaux en evenements SSE pour Angular.
-- Ajout de l'affichage progressif des tokens dans le panneau de chat.
-- Conservation des sources, pages, compteurs RAG et informations de
-  troncature dans l'evenement final `done`.
-- Conservation de `POST /api/chat` pour les clients non-streaming.
-
-Fichiers concernes :
-
-- `desktop/backend/app/api/routes/chat.py`
-- `desktop/backend/app/llm/client.py`
-- `desktop/backend/app/rag/rag_service.py`
-- `desktop/backend/app/schemas/chat.py`
-- `desktop/frontend/src/app/core/services/notebook-api.service.ts`
-- `desktop/frontend/src/app/features/chat/components/chat-panel/chat-panel.ts`
-
-Evenements SSE produits :
-
-1. `sources` : sources RAG disponibles avant la generation.
-2. `delta` : texte genere progressivement.
-3. `done` : reponse finale complete et metadonnees RAG.
-4. `error` : erreur de communication avec llama.cpp.
-
-Validation effectuee :
-
-- Compilation Python reussie.
-- Un appel SSE avec un notebook inexistant retourne HTTP 200.
-- Les evenements `sources` puis `done` sont recus.
-- La reponse indique correctement qu'aucun passage pertinent n'a ete trouve.
-
-### Etape 3 - Validation navigateur du PDF et du streaming
-
-Statut : validee.
-
-Validation effectuee :
-
-1. FastAPI, llama.cpp et Angular ont ete demarres ensemble.
-2. La route notebook a charge les deux documents disponibles.
-3. Le premier PDF s'affiche avec 23 pages dans le viewer.
-4. Une reponse RAG a ete affichee progressivement.
-5. Les sources finales ont ete affichees avec leurs numeros de page.
-6. Une citation a ouvert `large_language_models_overview_ver1.pdf` a la page 47.
-7. Aucun chargement bloque n'a ete conserve apres la fin du streaming.
-
-Correction supplementaire ajoutee :
-
-- Les callbacks de streaming sont executes via `NgZone.run()`.
-- `ChangeDetectorRef.detectChanges()` applique explicitement les deltas,
-  les sources et la fin du chargement.
-- La coupure CRLF des evenements SSE est normalisee.
-
-Fichiers concernes :
-
-- `desktop/frontend/src/app/features/chat/components/chat-panel/chat-panel.ts`
-- `desktop/frontend/src/app/core/services/notebook-api.service.ts`
-
-### Etape 4 - Mesure des performances RAG
-
-Statut : instrumentation ajoutee et premiere mesure recueillie.
-
-Mesures disponibles dans l'evenement SSE `done` :
-
-- `embedding_ms`
-- `chroma_search_ms`
-- `vector_store_init_ms`
-- `pipeline_before_context_ms`
-- `context_build_ms`
-- `prompt_build_ms`
-- `pre_llm_ms`
-- `llm_first_token_ms`
-- `llm_generation_ms`
-- `total_request_ms`
-
-Mesures observees :
-
-Premiere requete apres demarrage du backend :
-
-- Embedding : 65,46 ms.
-- Recherche ChromaDB : 49,85 ms.
-- Initialisation du vector store : 141,99 ms.
-- Temps RAG avant construction du contexte : 11 531,49 ms.
-- Temps avant le premier token LLM : 781,40 ms.
-- Generation LLM : 2 379,87 ms.
-- Requete totale : 13 912,12 ms.
-
-La majorite du premier cout vient du chargement initial du modele
-d'embeddings dans le processus backend. Le fichier n'est pas recharge
-pour une seconde requete.
-
-Deuxieme requete avec les caches chauds :
-
-- Embedding : 14,03 ms.
-- Recherche ChromaDB : 5,39 ms.
-- Initialisation du vector store : 8,68 ms.
-- Temps RAG avant LLM : 28,75 ms.
-- Temps avant le premier token LLM : 937,96 ms.
-- Generation LLM : 2 527,72 ms.
-- Requete totale : 2 557,13 ms.
-
-Mesure llama.cpp observee pendant les tests :
-
-- Prompt eval : environ 9,0 ms a 3,1 ms/token selon la taille du contexte.
-- Generation : environ 75 tokens/seconde.
-- Le serveur reste actif entre les questions.
-- Le modele n'est pas charge une seconde fois.
-- Le lancement utilise `-ngl 99`, permettant l'offload GPU.
-
-## Etape suivante recommandee
-
-Les performances RAG sont maintenant mesurees. Le prochain travail consiste
-a comparer plusieurs tailles de contexte et nombres de chunks a partir de ces
-mesures, puis a conserver les meilleurs parametres sans degrader les citations.
-
-De plus, verifier :
-
-- Que llama.cpp reste actif entre deux questions.
-- Que le modele n'est pas charge une seconde fois.
-- Que `-ngl` active bien le GPU offloading sur la RTX 5060.
-- Que les options llama.cpp sont adaptees a 8 Go de VRAM et 16 Go de RAM.
-- Que le changement de contexte ne degrade pas la pertinence des citations.
-
-Ne reduire ni le nombre de chunks ni la taille du contexte avant d'avoir
-ces mesures.
-
-### Etape 5 - Gestion complete des notebooks
-
-Statut : implementation terminee et build Angular valide.
-
-Validation : build Angular reussi, API notebook disponible, interface
-naviguant vers les notebooks existants, import et suppression exposes.
-
-Fonctionnalites integrees :
-
-- Liste des notebooks depuis `GET /api/notebooks`.
-- Creation d'un notebook depuis l'interface.
-- Selection dynamique par URL `/notebooks/:notebookId`.
-- Renommage via `PATCH /api/notebooks/{notebook_id}`.
-- Suppression complete avec nettoyage SQLite, ChromaDB et fichiers PDF.
-- Import de PDF depuis Angular.
-- Suppression individuelle d'un document.
-- Selection multiple de documents possible sur une meme liste.
-
-Fichiers Angular principaux :
-
-- `desktop/frontend/src/app/features/notebooks/pages/notebook-page/notebook-page.ts`
-- `desktop/frontend/src/app/features/notebooks/pages/notebook-page/notebook-page.html`
-- `desktop/frontend/src/app/core/services/notebook-api.service.ts`
-
-### Etape 6 - Historique des conversations
-
-Statut : conversations indépendantes disponibles dans l'application Android.
-
-Le backend conserve les conversations dans `notebook_conversations` et relie
-chaque message à son notebook et à sa conversation. Les anciens messages sont
-regroupés automatiquement dans une conversation « Historique existant », sans
-suppression de données. Les routes historiques par notebook restent disponibles
-pour préserver la compatibilité avec l'interface desktop actuelle.
-
-Validation : tests API pour la séparation des messages, le renommage, la
-suppression, le streaming, les résultats d'outils et la migration d'un ancien
-historique.
-
-Routes de conversation :
-
-- `GET /api/notebooks/{notebook_id}/conversations`
-- `POST /api/notebooks/{notebook_id}/conversations`
-- `PATCH /api/notebooks/{notebook_id}/conversations/{conversation_id}`
-- `DELETE /api/notebooks/{notebook_id}/conversations/{conversation_id}`
-- `GET /api/notebooks/{notebook_id}/conversations/{conversation_id}/messages`
-- `DELETE /api/notebooks/{notebook_id}/conversations/{conversation_id}/messages`
-
-### Etape 7 - Outils documentaires avancés
-
-Statut : implementation API et interface ajoutees.
-
-Validation : route inconnue retournant correctement HTTP 404 avec
-`Outil inconnu.`. Les quatre outils necessitent llama.cpp actif pour
-valider la generation complete.
-
-Actions disponibles :
-
-- Resume structuré.
-- Questions suggérées.
-- QCM de cinq questions.
-- Fiches de révision.
-
-Route :
+# LocalNotebook AI — Desktop
+
+LocalNotebook AI est une application Desktop locale inspirée de NotebookLM. Elle permet d'organiser des documents PDF dans des notebooks, de poser des questions sur leur contenu et d'obtenir des réponses générées par un modèle de langage local, accompagnées de sources et de références aux pages.
+
+> **Périmètre de ce dépôt :** cette documentation couvre exclusivement la version Desktop (backend FastAPI et frontend Angular).
+
+## Fonctionnalités
+
+- Gestion des notebooks.
+- Importation et consultation des documents PDF.
+- Extraction du texte et conservation des numéros de pages.
+- Découpage des documents en chunks avec chevauchement.
+- Génération d'embeddings multilingues.
+- Indexation et recherche sémantique avec ChromaDB.
+- Récupération de passages pertinents avec recherche vectorielle et MMR.
+- Génération de réponses à partir du contexte documentaire avec un LLM local.
+- Retour des sources, des noms de fichiers et des pages utilisées.
+- API REST avec FastAPI.
+- Interface Web Desktop développée avec Angular.
+- Exécution locale, sans dépendance obligatoire à une API LLM cloud.
+
+## Architecture
 
 ```text
-POST /api/notebooks/{notebook_id}/tools/{tool}
+LocalNotebook-AI/
+├── desktop/
+│   ├── backend/             # API, pipeline RAG, base de données et accès LLM
+│   │   ├── app/
+│   │   │   ├── api/
+│   │   │   ├── llm/
+│   │   │   ├── rag/
+│   │   │   └── schemas/
+│   │   └── ...
+│   └── frontend/            # Interface Angular
+│       └── src/
+└── README.md
 ```
 
-Valeurs de `tool` : `summary`, `questions`, `quiz`, `flashcards`.
+### Backend
 
-### Etape 8 - Application Android
+- Python 3.12+
+- FastAPI
+- SQLAlchemy et SQLite pour les données applicatives
+- ChromaDB pour l'indexation vectorielle
+- LangChain pour les composants RAG
+- Sentence Transformers pour les embeddings
+- HTTPX pour communiquer avec le serveur LLM local
+- llama.cpp pour l'inférence locale
 
-Statut : migration vers un fonctionnement local hors ligne implementee ;
-l'inference sur appareil reste a valider. La structure Compose existante et
-sa navigation sont conservees ; le dialogue des parametres sert maintenant a
-importer les modeles locaux.
+### Frontend
 
-Le projet source se trouve dans `android/` :
+- Angular 22
+- TypeScript
+- SCSS
+- RxJS
+- `ngx-extended-pdf-viewer` pour l'affichage des PDF
 
-- Interface Jetpack Compose Material 3 existante, sans refonte de l'ecran ni
-  de la navigation.
-- Notebooks, conversations, messages, PDF et passages indexes stockes
-  localement dans SQLite et le stockage prive de l'application.
-- Import et extraction locale de PDF, decoupage en passages et embeddings
-  multilingues E5 calcules sur l'appareil ; recherche par similarite cosinus
-  dans les passages du notebook.
-- Reponses RAG et outils documentaires generes sur l'appareil par llama.cpp,
-  avec les citations vers le nom du PDF et ses pages.
-- Aucun acces reseau requis par l'application Android ; le backend Desktop
-  et son interface ne sont pas modifies.
+### Modèles IA
 
-Modeles a importer dans le dialogue des parametres Android :
+Configuration utilisée pendant le développement :
 
-- Un modele Qwen au format `.gguf` (par exemple Qwen3-4B Q4_K_M).
-- `e5-small.onnx` et `e5-small.model`, produits a partir du checkpoint E5
-  local avec `android/scripts/export_e5_onnx.py`. Le checkpoint doit inclure
-  `sentencepiece.bpe.model`. Exemple depuis la racine du depot :
+| Composant | Modèle / technologie |
+|---|---|
+| Embeddings | `intfloat/multilingual-e5-small` |
+| LLM Desktop | Qwen3-4B, GGUF Q4_K_M |
+| Serveur d'inférence | llama.cpp |
+| Base vectorielle | ChromaDB |
 
-  ```powershell
-  python -m pip install torch transformers onnx
-  python android/scripts/export_e5_onnx.py `
-    --model-dir C:\chemin\vers\multilingual-e5-small `
-    --output-dir C:\chemin\vers\e5-android
-  ```
+Le modèle GGUF et les poids d'embeddings sont des ressources volumineuses. Ils ne doivent généralement pas être versionnés dans Git. Téléchargez-les séparément et configurez leurs chemins dans l'application.
 
-  Importer ensuite le fichier `.onnx` et le fichier tokenizer `.model` dans
-  l'application. Les modeles, en particulier le GGUF de plusieurs Go, doivent
-  etre disponibles localement sur l'appareil.
+## Prérequis
 
-Compilation Android : JDK 17, Android SDK 36, NDK `29.0.13113456`, CMake
-`3.31.6` et le compilateur Protocol Buffers (`protoc` 36.2) sur le PATH sont
-requis. Depuis `android/` :
+- Windows 11 (environnement de développement actuel)
+- Python 3.12 ou version compatible avec les dépendances du backend
+- Node.js et npm compatibles avec Angular 22
+- Git
+- Un serveur llama.cpp compatible avec l'API OpenAI, lancé localement
+- Les fichiers des modèles IA nécessaires
+
+Les performances d'inférence dépendent du processeur, de la mémoire vive et du GPU disponibles.
+
+## Installation
+
+Les commandes suivantes sont données pour PowerShell depuis la racine du dépôt.
+
+### 1. Backend
 
 ```powershell
-.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon
+cd .\desktop\backend
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 ```
 
-Le Kotlin Android, les 9 tests unitaires et la compilation native pour
-`arm64-v8a` et `x86_64` reussissent ; l'APK debug est genere. L'inference sur
-appareil reste a valider. Dans un dossier OneDrive, Gradle peut echouer si
-OneDrive verrouille ou bloque le nettoyage de ses sorties.
-
-### Etape 9 - Interface moderne trois colonnes
-
-Statut : implementation terminee et build Angular valide.
-
-L'espace principal utilise maintenant trois zones :
-
-- Barre latérale gauche : identité LocalNotebook AI, liste des notebooks,
-  menu trois points, sources PDF et zone d'import.
-- Zone centrale : conversation RAG et lecteur PDF côte à côte.
-- Barre latérale droite : outils IA avec icônes, couleurs distinctes,
-  résumé, questions suggérées, QCM et fiches de révision.
-
-Creation des notebooks :
-
-- Bouton `+` dans l'en-tête « Mes notebooks ».
-- Modale avec nom obligatoire et description optionnelle.
-- Chargement de plusieurs PDF avant ou pendant la création.
-- Bouton « Créer le notebook ».
-- Ajout du notebook créé dans la liste latérale gauche.
-
-Options des notebooks :
-
-- Menu trois points sur chaque notebook.
-- Renommage avec nom et description.
-- Suppression avec confirmation.
-
-Styles principaux :
-
-- Palette violette pour l'identité principale.
-- Fond clair, cartes arrondies et ombres légères.
-- Icônes SVG locales sans dépendance supplémentaire.
-- Mise en page responsive sur écrans intermédiaires.
-
-### Etape 10 - Visualisation dynamique des documents
-
-Statut : implementation terminee et validee dans Chrome.
-
-Comportement attendu :
-
-- Aucun PDF n'est ouvert automatiquement au chargement du notebook.
-- Cliquer sur une source ouvre le lecteur dans la zone centrale droite.
-- Cliquer sur une citation ouvre automatiquement le document et sa page.
-- Cliquer sur la croix ferme le lecteur sans supprimer le document.
-- Lorsque le lecteur est fermé, le panneau central reprend toute la largeur
-  disponible pour le chat.
-
-Validation navigateur :
-
-- Au chargement initial, aucun PDF n'est affiché.
-- Cliquer sur une source charge immédiatement son PDF.
-- Le lecteur dispose d'une barre avec titre, nombre de pages et bouton de fermeture.
-- Cliquer sur la fermeture masque entièrement le lecteur.
-- La zone centrale revient automatiquement sur une seule colonne pour le chat.
-
-### Etape 11 - Benchmarks RAG
-
-Statut : script reproductible execute.
-
-Commande :
+Si le dépôt ne contient pas encore de `requirements.txt`, générez-le depuis l'environnement de développement validé :
 
 ```powershell
-cd C:\Users\CYBORG\OneDrive\Desktop\LocalNotebook-AI\desktop\backend
-.\.venv\Scripts\python.exe tools\rag_benchmark.py --k "2,4,8" --context "6000,12000" --repetitions 3 --output rag-benchmark.json
+pip freeze > requirements.txt
 ```
 
-Résultat enregistré dans `desktop/backend/rag-benchmark.json`.
+Configurez ensuite les chemins des modèles, la base de données et l'adresse du serveur llama.cpp selon les paramètres utilisés par le projet.
 
-Observations initiales :
-
-- `k=2` à `k=4` reste proche en latence.
-- `k=8` augmente systématiquement la recherche ChromaDB.
-- La construction du contexte reste inférieure à 0,1 ms dans les mesures chaudes.
-- Aucun passage n'a été tronqué dans les matrices testées.
-- Le paramètre actuel `k=4` reste un compromis raisonnable entre qualité
-  et latence, sans modification arbitraire.
-
-### Etape 12 - Tests automatisés
-
-Statut : backend, frontend et compilation Android valides.
-
-Backend :
+Démarrer l'API :
 
 ```powershell
-cd C:\Users\CYBORG\OneDrive\Desktop\LocalNotebook-AI\desktop\backend
-.\.venv\Scripts\python.exe -m pytest app/api/test_chat.py app/api/test_notebook_tools.py app/rag/test_rag_service.py app/rag/test_retriever.py -q
+python -m uvicorn app.main:app --reload
 ```
 
-Résultat : 6 tests réussis.
+API locale :
 
-Frontend :
+```text
+http://127.0.0.1:8000
+```
+
+Documentation interactive FastAPI :
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### 2. Serveur LLM local
+
+Démarrez llama.cpp avec le modèle GGUF Qwen3-4B Q4_K_M présent sur votre machine.
+
+Le serveur doit être accessible à l'adresse configurée par le client LLM du backend. Dans l'environnement de développement utilisé, l'adresse était :
+
+```text
+http://127.0.0.1:8080
+```
+
+Le nom de modèle utilisé par le client est :
+
+```text
+local-qwen3
+```
+
+Adaptez la commande de lancement, le chemin du modèle et les options GPU à votre installation de llama.cpp et à votre matériel.
+
+### 3. Frontend Angular
+
+Dans un autre terminal PowerShell :
 
 ```powershell
-cd C:\Users\CYBORG\OneDrive\Desktop\LocalNotebook-AI\desktop\frontend
-npm test -- --watch=false
+cd .\desktop\frontend
+
+npm install
+npx ng serve
 ```
 
-Résultat : 2 tests réussis.
+Interface locale :
 
-Android :
-
-```powershell
-cd C:\Users\CYBORG\OneDrive\Desktop\LocalNotebook-AI\android
-.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon
+```text
+http://localhost:4200
 ```
 
-Résultat : 5 tests Android réussis, APK debug généré, connexion API,
-flux SSE sans contexte et chat RAG avec LLM vérifiés sur émulateur.
+Lancez le backend et le serveur LLM avant d'envoyer des questions depuis l'interface.
 
-### Etape 13 - Optimisation GPU llama.cpp
+## API principale
 
-Statut : GPU offloading confirmé.
+Les routes disponibles dans le backend comprennent notamment :
 
-Script reproductible :
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/notebooks` | Lister les notebooks |
+| `POST` | `/api/chat` | Poser une question sur un notebook |
+| `POST` | `/api/notebooks/{notebook_id}/documents` | Importer un PDF |
+| `GET` | `/api/notebooks/{notebook_id}/documents` | Lister les documents |
+| `GET` | `/api/notebooks/{notebook_id}/documents/{document_id}` | Consulter les informations d'un document |
+| `GET` | `/api/notebooks/{notebook_id}/documents/{document_id}/file` | Récupérer le PDF |
+| `DELETE` | `/api/notebooks/{notebook_id}/documents/{document_id}` | Supprimer un document |
 
-```powershell
-cd C:\Users\CYBORG\OneDrive\Desktop\LocalNotebook-AI
-.\tools\start_llama_gpu.ps1 -GpuLayers 99 -ContextSize 4096
-```
+Les routes de gestion des notebooks et les schémas exacts sont définis dans le code FastAPI. Consultez `/docs` pour la spécification réellement exposée par l'instance.
 
-Validation RTX 5060 Laptop GPU :
+## Pipeline RAG
 
-- VRAM totale : 8151 MiB.
-- VRAM utilisée après chargement : 3053 MiB.
-- Serveur actif sur `127.0.0.1:8080`.
-- Qwen3-4B Q4_K_M chargé avec contexte 4096.
-- `-ngl 99` configure l'offload maximal disponible.
+Le pipeline documentaire suit les étapes suivantes :
 
-## Pistes apres stabilisation
+1. L'utilisateur importe un PDF dans un notebook.
+2. Le backend extrait le texte en conservant les informations de page.
+3. Le texte est découpé en chunks.
+4. `multilingual-e5-small` calcule les embeddings des passages.
+5. Les vecteurs et leurs métadonnées sont enregistrés dans ChromaDB.
+6. La question de l'utilisateur est transformée en embedding avec le préfixe `query:`.
+7. ChromaDB récupère les passages pertinents.
+8. Le constructeur de contexte prépare les extraits et leurs références.
+9. Le backend transmet la question et le contexte au LLM local.
+10. La réponse et les sources sont retournées à l'interface.
 
-1. Valider l'import/ouverture de PDF depuis Android et ajouter des tests
-   Compose instrumentés.
-2. Comparer différentes tailles de chunks et valeurs MMR avec des critères
-   de pertinence vérifiés, sans modifier les valeurs de production sans preuve.
-3. Envisager une interface de supervision des benchmarks si elle devient
-   nécessaire au flux de travail.
+Paramètres de développement déjà utilisés :
 
-## Architecture resumee
+- Taille des chunks : 700 caractères
+- Chevauchement : 100 caractères
+- Recherche MMR : `k=4`, `fetch_k=20`, `lambda_mult=0.5`
+- Limite de contexte : 12 000 caractères
+- Température : 0.3
+- Maximum de génération configuré : 800 tokens
 
-- Backend : FastAPI, SQLAlchemy, SQLite, ChromaDB, LangChain.
-- Embeddings : `intfloat/multilingual-e5-small`.
-- LLM : Qwen3-4B Q4_K_M via llama.cpp.
-- Frontend : Angular, SSR, RxJS, `ngx-extended-pdf-viewer`.
-- RAG : extraction PDF, chunks, embeddings, MMR, contexte cite.
+Ces paramètres sont configurables et peuvent évoluer selon les résultats des tests.
 
-## Commandes de validation
+## Configuration et données locales
 
-Depuis `desktop/frontend` :
+Les bases de données, index ChromaDB, documents importés, modèles, caches et fichiers temporaires sont des données d'exécution. Ils ne doivent pas être considérés comme du code source.
 
-```powershell
-npm run build
-npm run serve:ssr:localnotebook-ui
-```
+Avant de publier le dépôt :
 
-Depuis `desktop/backend` :
+- Ne versionnez pas les environnements virtuels (`.venv`).
+- Ne versionnez pas `node_modules` ni les dossiers `dist`.
+- Ne versionnez pas les bases SQLite contenant des données personnelles.
+- Ne versionnez pas les index ChromaDB locaux.
+- Ne versionnez pas les modèles GGUF ou ONNX volumineux.
+- Ne publiez aucune clé, aucun mot de passe ni fichier `.env` contenant des secrets.
 
-```powershell
-.\\.venv\\Scripts\\python.exe -m compileall -q app
-.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+Utilisez un fichier `.env.example` avec des valeurs fictives si des variables d'environnement sont nécessaires.
+
+## État du développement
+
+Éléments déjà réalisés et testés pendant le développement :
+
+- Backend FastAPI opérationnel.
+- Importation et indexation de PDF.
+- Stockage vectoriel ChromaDB.
+- Pipeline de question-réponse RAG testé avec Qwen3-4B local.
+- Retour de réponses avec sources et numéros de pages.
+- Interface Angular connectée à l'API.
+- Chargement de plusieurs documents dans un notebook.
+- Endpoint de récupération des PDF.
+
+### Points encore en cours
+
+- Stabilisation du composant PDF Viewer Angular et résolution des erreurs liées à `ngx-extended-pdf-viewer`, SSR et `requestAnimationFrame`.
+- Optimisation et mesure détaillée de la latence du pipeline RAG.
+- Mise en place du streaming des réponses du LLM jusqu'à l'interface.
+- Amélioration continue de l'expérience utilisateur.
+
+## Contribution et développement
+
+1. Créez une branche pour votre modification.
+2. Gardez les changements isolés et testables.
+3. Ne commitez pas les modèles ni les données locales.
+4. Vérifiez le backend et le frontend avant de soumettre une modification.
+5. Documentez les nouvelles variables de configuration et les dépendances.
+
+## Licence
+
+Aucune licence n'est déclarée ici. Ajoutez un fichier `LICENSE` après avoir choisi explicitement les conditions de réutilisation et de distribution du projet.
